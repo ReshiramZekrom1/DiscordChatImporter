@@ -3,6 +3,7 @@ import json
 import random
 import re
 from pathlib import Path
+from datetime import datetime
 
 import emoji
 from disnake import (
@@ -375,8 +376,14 @@ class MessageHandler:
                 print(f"Message {i + 1} / {number_of_messages}")
                 self.channel_history[data["channel"]["name"]] = i
 
-                # Nitro users be like:
+                # Prepend the original timestamp (small, muted, on its own line)
                 text = message["content"]
+                original_timestamp = message.get("timestamp")
+                if original_timestamp:
+                    dt = datetime.fromisoformat(original_timestamp.replace("Z", "+00:00"))
+                    local_dt = dt.astimezone()  # converts to system local timezone
+                    text = f"-# [{local_dt.strftime('%d/%m/%y - %H:%M')}]\n{text}"
+
                 emotes = set(re.findall(r"\:(\S*?)\:", text))  # Avoid duplicate emotes
                 for emote in emotes:
                     if emote in self.emote_history:
