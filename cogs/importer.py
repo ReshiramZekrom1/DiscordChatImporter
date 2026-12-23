@@ -8,11 +8,9 @@ from disnake.ext import commands
 from core.bot import ImportBot
 from core.messages import MessageHandler
 
-import disnake
-from disnake.ext import commands
-
 CHANNELS_DIR = Path(__file__).parents[1] / "archived_channels"
 SETTINGS_FILE = Path(__file__).parents[1] / "settings.json"
+
 
 def _load_channels() -> list[str]:
     """Read the 'channels' array from settings.json on every call."""
@@ -41,6 +39,7 @@ class Importer(commands.Cog):
     async def test_import_messages(self, inter: disnake.ApplicationCommandInteraction):
         with open(
             Path(__file__).parents[1].joinpath("archived_channels/test.json"),
+            encoding="utf-8",
         ) as f:
             data = json.load(f)
         print("Channel: test")
@@ -54,7 +53,6 @@ class Importer(commands.Cog):
         description="Import messages from a json file",
         default_member_permissions=Permissions(kick_members=True),
     )
-    @commands.slash_command(name="import")
     async def import_messages(
         self,
         inter: disnake.ApplicationCommandInteraction,
@@ -91,12 +89,11 @@ class Importer(commands.Cog):
             ephemeral=True,
             delete_after=15,
         )
-        await self.bot.message_handler.process_messages(inter, start_number, data)
+        await self.message_handler.process_messages(inter, start_number, data)
 
     @commands.slash_command(name="show-hooks")
     async def show_hooks(self, inter: disnake.ApplicationCommandInteraction):
         webhooks = await inter.channel.webhooks()  # type: ignore
-        # Format webhooks
         webhooks = [f"{webhook.name} - {webhook.url}" for webhook in webhooks]
         await inter.channel.send(webhooks)  # type: ignore
 
