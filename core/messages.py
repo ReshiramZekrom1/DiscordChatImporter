@@ -32,33 +32,10 @@ class FileTooLarge(Exception):
 class MessageHandler:
     MESSAGE_CHARACTER_LIMIT = 2000
     FILE_SIZE_LIMIT = 0
+    SAVE_BATCH_SIZE = 50  # save history to disk every N messages
     REGIONAL_INDICATORS: set[str] = {
-        "🇦",
-        "🇧",
-        "🇨",
-        "🇩",
-        "🇪",
-        "🇫",
-        "🇬",
-        "🇭",
-        "🇮",
-        "🇯",
-        "🇰",
-        "🇱",
-        "🇲",
-        "🇳",
-        "🇴",
-        "🇵",
-        "🇶",
-        "🇷",
-        "🇸",
-        "🇹",
-        "🇺",
-        "🇻",
-        "🇼",
-        "🇽",
-        "🇾",
-        "🇿",
+        "🇦", "🇧", "🇨", "🇩", "🇪", "🇫", "🇬", "🇭", "🇮", "🇯", "🇰", "🇱", "🇲",
+        "🇳", "🇴", "🇵", "🇶", "🇷", "🇸", "🇹", "🇺", "🇻", "🇼", "🇽", "🇾", "🇿",
     }
 
     def __init__(self, upload_files, choose_random_message):
@@ -71,14 +48,20 @@ class MessageHandler:
     @staticmethod
     def load_history(file_name):
         if Path(file_name).exists():
-            with open(file_name) as f:
+            with open(file_name, encoding="utf-8") as f:
                 return json.load(f)
         return {}
 
     @staticmethod
     def save_to_file(file_name, data):
-        with open(file_name, "w") as f:
-            json.dump(data, f, indent=4)
+        # No indent: smaller files and faster writes. utf-8 avoids Windows issues.
+        with open(file_name, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+
+    def save_history(self):
+        """Persist both history files. Called in batches and at the end."""
+        self.save_to_file("message_history.json", self.message_history)
+        self.save_to_file("channel_history.json", self.channel_history)
 
     def create_payloads(self, text):
         if len(text) <= self.MESSAGE_CHARACTER_LIMIT:
@@ -102,17 +85,13 @@ class MessageHandler:
         files = self.upload_attachments(message["attachments"], self.upload_files)
         embeds = self.embed_attachments(message["attachments"], self.upload_files)
 
-        # Read the message that is being referenced
         try:
             referenced_message = await webhook.channel.fetch_message(reference_id)  # type: ignore
             user_reference_url = referenced_message.jump_url
             user_reference_label = referenced_message.author.display_name
-            message_reference_label: str = self.parse_emotes_in_replies(referenced_message.content)[
-                :80
-            ]
+            message_reference_label: str = self.parse_emotes_in_replies(referenced_message.content)[:80]
             if len(referenced_message.content) == 0:
                 message_reference_label = "No message content"
-
             disabled = False
         except NotFound:
             user_reference_url = "https://discord.com/"
@@ -137,7 +116,6 @@ class MessageHandler:
             )
         ]
 
-        # Add reactions to the message, if any
         components.extend(self.process_reactions(message["reactions"]))
 
         return await webhook.send(
@@ -160,7 +138,6 @@ class MessageHandler:
             reactions = self.process_reactions(message["reactions"])
             embeds = self.embed_attachments(message["attachments"], self.upload_files)
         except FileTooLarge as e:
-            # Remove files that are too large from files
             files = [
                 File(f["file"], filename=f["fileName"])
                 for f in message["attachments"]
@@ -178,7 +155,6 @@ class MessageHandler:
                 file_links.add(file_link.strip())
                 await notif.delete()
 
-            # Pray to God that the message is not too long
             message["content"] += "\n" + "\n".join(file_links)
 
             return await webhook.send(
@@ -212,10 +188,6 @@ class MessageHandler:
             wait=True,
         )
 
-        # TODO: What to do with broken links with no embeds that used to have embeds?
-        # Type below in history html 2
-        # https://twitter.com/depthsofwiki/status/1463637178509139968
-
     def process_reactions(self, reactions) -> list[ActionRow]:
         action_rows: list[ActionRow] = []
         reactions_to_add = []
@@ -223,7 +195,6 @@ class MessageHandler:
         for reaction in reactions:
             reactions_to_add.append((reaction["emoji"]["name"], reaction["count"]))
 
-        # TODO: Limit to 5 action rows (or 4)
         for reaction in reactions_to_add:
             if len(action_rows) == 0:
                 action_rows.append(ActionRow())
@@ -249,7 +220,6 @@ class MessageHandler:
     def embed_attachments(self, attachments, upload_files):
         if upload_files:
             return []
-
         return [Embed(title="File uploaded", description=f"`{f['fileName']}`") for f in attachments]
 
     def upload_attachments(self, attachments, upload_files):
@@ -277,24 +247,16 @@ class MessageHandler:
         for embed in message["embeds"]:
             r, g, b = tuple(
                 int(embed["color"].lstrip("#")[i : i + 2], 16)
-                for i in (0, 2, 4)  # hex to rgb
+                for i in (0, 2, 4)
             )
-            embed_to_send = Embed(
-                color=Color.from_rgb(r, g, b),
-            )
+            embed_to_send = Embed(color=Color.from_rgb(r, g, b))
 
             if "title" in embed:
                 embed_to_send.title = embed["title"]
-
             if "description" in embed:
                 embed_to_send.description = embed["description"]
-
             if "author" in embed:
-                embed_to_send.set_author(
-                    name=embed["author"]["name"],
-                    # url=embed["author"]["url"],
-                    # icon_url=embed["author"]["iconUrl"],
-                )
+                embed_to_send.set_author(name=embed["author"]["name"])
             for field in embed["fields"]:
                 embed_to_send.add_field(
                     name=field["name"], value=field["value"], inline=field["isInline"]
@@ -320,14 +282,11 @@ class MessageHandler:
         with contextlib.suppress(KeyError):
             reference_id = message["reference"]["messageId"]
 
-        # Check if referenced message is in history
         if reference_id and reference_id in self.message_history:
-            # If it is, replace the reference id with the posted message id
             reference_id = self.message_history[reference_id]
 
         if is_bot or message["embeds"] and not message["content"]:
             posted_message = await self.send_bot(webhook, message, author, avatar_url)
-        # Either message has reply or no reply
         elif reference_id:
             posted_message = await self.send_reply(
                 webhook, message, author, avatar_url, reference_id
@@ -341,7 +300,6 @@ class MessageHandler:
             print(
                 f"Attachments:\n{[attachment.filename for attachment in posted_message.attachments]}"
             )
-        # Map the message id to the posted message id
         self.message_history[message["id"]] = str(posted_message.id)
 
         if message["isPinned"]:
@@ -377,7 +335,6 @@ class MessageHandler:
                 print(f"Message {i + 1} / {number_of_messages}")
                 self.channel_history[data["channel"]["name"]] = i
 
-                # Nitro users be like:
                 text = message["content"]
                 original_timestamp = message.get("timestamp")
                 if original_timestamp:
@@ -399,24 +356,19 @@ class MessageHandler:
                     attachments = message["attachments"]
                     for j, payload in enumerate(payloads):
                         message["content"] = payload
-                        message["embeds"] = (
-                            embeds if j == len(payloads) - 1 else []
-                        )  # Embeds only on last message
-                        message["attachments"] = (
-                            attachments
-                            if j == len(payloads) - 1
-                            else []  # Attachments only on last message
-                        )
+                        message["embeds"] = embeds if j == len(payloads) - 1 else []
+                        message["attachments"] = attachments if j == len(payloads) - 1 else []
                         await self.handle_message(webhook, message)
                 except Exception as e:
                     await self.channel.send(
                         f"{self.interactor.mention} Error while processing message no. {i + 1}/{number_of_messages} in #{data['channel']['name']}:\n```{e}```"
                     )
                     raise e
-                finally:
-                    self.save_to_file("message_history.json", self.message_history)
-                    self.save_to_file("channel_history.json", self.channel_history)
-            # Done
+
+                # Persist history in batches to avoid quadratic I/O cost
+                if (i + 1) % self.SAVE_BATCH_SIZE == 0:
+                    self.save_history()
+
             print(
                 f"Finished processing {number_of_messages} messages in #{data['channel']['name']}"
             )
@@ -425,4 +377,6 @@ class MessageHandler:
                 mention_author=True,
             )
         finally:
+            # Always save on exit (normal completion or error)
+            self.save_history()
             await webhook.delete()
