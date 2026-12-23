@@ -68,7 +68,7 @@ OWNER_IDS=111111111111111111,222222222222222222
 
 | Variable | Description |
 |---|---|
-| `DISCORD_TOKEN` | Bot token from the Developer Portal |
+| `DISCORD_BOT_TOKEN` | Bot token from the Developer Portal |
 | `GUILD_ID` | ID of the server the bot runs in (Developer Mode → right-click server → Copy Server ID) |
 | `ROLE_ID` | ID of a role whose members are added to the bot's owners |
 | `OWNER_IDS` | Comma-separated user IDs added to the bot's owners |
