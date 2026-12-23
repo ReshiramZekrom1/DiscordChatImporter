@@ -1,6 +1,9 @@
+.env
+
 # uv
 .venv/
 .python-version
+
 
 # Python
 __pycache__/
@@ -43,7 +46,6 @@ archived_channels/
 avatars_hashed/
 new_channels/
 *.ipynb
-*.env
 *.csv
 *.csv/
 *.json
@@ -65,3 +67,9 @@ dmypy.json
 
 # Ruff
 .ruff_cache/
+
+settings.json
+message_history.json
+channel_history.json
+emote_history.json
+archived_channels/

@@ -348,7 +348,7 @@ class MessageHandler:
 
     async def process_messages(self, inter: ApplicationCommandInteraction, start_number, data):
         if not isinstance(inter.channel, TextChannel):
-            await inter.send(
+            await inter.followup.send(
                 f"ERROR: Cannot import messages to {type(inter.channel)}, channel must be TextChannel."
             )
             return
