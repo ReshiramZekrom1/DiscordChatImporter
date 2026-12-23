@@ -35,7 +35,7 @@ uv sync
 
 3. Create a `.env` file with your Discord bot token:
 ```
-DISCORD_TOKEN=your_bot_token_here
+DISCORD_BOT_TOKEN=your_bot_token_here
 ```
 
 ## Usage
