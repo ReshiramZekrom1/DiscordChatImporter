@@ -372,19 +372,23 @@ class MessageHandler:
         print(f"Starting from message {start + 1} / {number_of_messages}")
         print(f"Number of messages: {number_of_messages}")
         try:
+            last_timestamp: str | None = None
             for i, message in enumerate(data["messages"][start:], start=start):
                 print(f"Message {i + 1} / {number_of_messages}")
                 self.channel_history[data["channel"]["name"]] = i
 
-                # Prepend the original timestamp (small, muted, on its own line)
+                # Nitro users be like:
                 text = message["content"]
                 original_timestamp = message.get("timestamp")
                 if original_timestamp:
                     dt = datetime.fromisoformat(original_timestamp.replace("Z", "+00:00"))
-                    local_dt = dt.astimezone()  # converts to system local timezone
-                    text = f"-# [{local_dt.strftime('%d/%m/%y - %H:%M')}]\n{text}"
+                    local_dt = dt.astimezone()
+                    formatted = local_dt.strftime("%d/%m/%y - %H:%M")
+                    if formatted != last_timestamp:
+                        text = f"-# [{formatted}]\n{text}"
+                        last_timestamp = formatted
 
-                emotes = set(re.findall(r"\:(\S*?)\:", text))  # Avoid duplicate emotes
+                emotes = set(re.findall(r"\:(\S*?)\:", text))
                 for emote in emotes:
                     if emote in self.emote_history:
                         text = text.replace(f":{emote}:", self.emote_history[emote])
