@@ -50,9 +50,11 @@ class Importer(commands.Cog):
     async def import_messages(
         self,
         inter: disnake.ApplicationCommandInteraction,
-        channel: str = commands.Param(choices=CHANNELS),  # type: ignore
+        channel: str = commands.Param(choices=CHANNELS),
         start_number: int = commands.Param(default=0),
     ):
+        await inter.response.defer(ephemeral=True)
+
         with open(
             Path(__file__).parents[1].joinpath(f"archived_channels/{channel}.json"),
             encoding="utf-8",
@@ -60,7 +62,7 @@ class Importer(commands.Cog):
             data = json.load(f)
 
         print(f"Channel: {channel}")
-        await inter.response.send_message(
+        await inter.followup.send(
             content=f"Processing messages in `{channel}`...",
             ephemeral=True,
             delete_after=15,
